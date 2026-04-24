@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stickman Shadow Survival - Pro Controls</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
+        
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #050505; 
+            font-family: 'Bangers', system-ui;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+        canvas { display: block; cursor: crosshair; }
+        
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.92);
+            z-index: 50;
+        }
+
+        .btn {
+            background: #fff; color: #000; padding: 12px 40px; border-radius: 4px;
+            font-size: 1.8rem; cursor: pointer; transition: 0.2s;
+            margin-top: 15px; border: none; text-transform: uppercase;
+            box-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+        .btn:hover:not(:disabled) { background: #ff4757; color: #fff; transform: scale(1.05); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; background: #444; }
+
+        .grid-container {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;
+            margin-top: 20px; max-width: 90%;
+        }
+
+        .card {
+            background: #111; border: 2px solid #222;
+            padding: 15px; border-radius: 12px; cursor: pointer; transition: 0.3s;
+            text-align: center; color: white; width: 150px;
+        }
+        .card.selected { border-color: #ff4757; background: #1a1a1a; box-shadow: 0 0 20px rgba(255,71,87,0.3); }
+        .card.owned { border-color: #ffd700; }
+
+        #game-ui {
+            position: absolute; top: 15px; left: 0; width: 100%; 
+            display: none; pointer-events: none; padding: 0 30px; z-index: 40;
+        }
+
+        .skill-icon {
+            width: 50px; height: 50px; background: rgba(0,0,0,0.6);
+            border: 2px solid rgba(255,255,255,0.2); display: flex;
+            align-items: center; justify-content: center; position: relative;
+        }
+        .cd-bar {
+            position: absolute; bottom: 0; width: 100%; background: #ff4757;
+            opacity: 0.7; transition: height 0.1s linear;
+        }
+        
+        .life-skull { font-size: 2rem; transition: 0.4s; }
+        .life-lost { opacity: 0.1; transform: scale(0.5); filter: grayscale(1); }
+        
+        #hp-text {
+            position: absolute; width: 100%; text-align: center; color: white;
+            font-size: 0.7rem; font-family: sans-serif; font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        #announcement {
+            position: absolute; top: 25%; width: 100%; text-align: center;
+            color: #ff4757; font-size: 6rem; text-shadow: 0 0 30px black;
+            opacity: 0; transform: scale(0.4); transition: 0.5s; pointer-events: none;
+            z-index: 100;
+        }
+        #announcement.show { opacity: 1; transform: scale(1); }
+
+        .gold-display { color: #ffd700; text-shadow: 0 0 10px rgba(255,215,0,0.5); }
+        
+        .controls-hint {
+            position: absolute; bottom: 20px; left: 20px; color: #444; font-size: 0.8rem; font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+<div id="announcement">WAVE 1</div>
+
+<div id="start-menu" class="overlay">
+    <h1 class="text-7xl md:text-9xl text-white italic tracking-tighter">SHADOW STICK</h1>
+    <p class="text-red-600 tracking-widest uppercase font-bold mb-4">Legacy of Aura</p>
+    
+    <div class="flex gap-8 mb-8">
+        <div class="text-center">
+            <p class="text-gray-500 text-sm">GOLD ANDA</p>
+            <p id="menu-gold" class="text-3xl gold-display">0</p>
+        </div>
+        <div class="text-center">
+            <p class="text-gray-500 text-sm">HIGH SCORE</p>
+            <p id="menu-highscore" class="text-3xl text-white">0</p>
+        </div>
+    </div>
+
+    <div class="flex gap-4">
+        <button class="btn" onclick="showCharSelect()">MAIN SEKARANG</button>
+        <button class="btn bg-yellow-500 !text-black" onclick="showAuraShop()">TOKO AURA</button>
+    </div>
+</div>
+
+<div id="char-select" class="overlay" style="display: none;">
+    <h2 class="text-4xl text-white mb-6">PILIH SENJATA</h2>
+    <div class="grid-container">
+        <div class="card" id="card-sword" onclick="selectChar('sword')">
+            <div class="text-5xl mb-2">⚔️</div>
+            <h3 class="text-lg">PEDANG</h3>
+            <p class="text-[9px] text-gray-400">DMG: 100 | SPD: 8.5</p>
+        </div>
+        <div class="card" id="card-spear" onclick="selectChar('spear')">
+            <div class="text-5xl mb-2">🔱</div>
+            <h3 class="text-lg">TOMBAK</h3>
+            <p class="text-[9px] text-gray-400">DMG: 120 | RANGE: JAUH</p>
+        </div>
+        <div class="card" id="card-dagger" onclick="selectChar('dagger')">
+            <div class="text-5xl mb-2">🔪</div>
+            <h3 class="text-lg">BELATI</h3>
+            <p class="text-[9px] text-gray-400">DMG: 80 | SPD: CEPAT</p>
+        </div>
+    </div>
+    <div class="mt-8 flex gap-4">
+        <button class="btn !bg-gray-700 !text-white" onclick="backToMenu()">KEMBALI</button>
+        <button class="btn" id="start-btn" onclick="startGame()" style="display: none;">BERTARUNG!</button>
+    </div>
+</div>
+
+<div id="aura-shop" class="overlay" style="display: none;">
+    <h2 class="text-4xl text-white mb-2">TOKO AURA</h2>
+    <p class="gold-display text-xl mb-6">GOLD: <span id="shop-gold">0</span></p>
+    <div class="grid-container">
+        <div class="card" id="aura-none" onclick="selectAura('none')">
+            <div class="w-12 h-12 mx-auto mb-2 border border-dashed border-gray-600 rounded-full"></div>
+            <h3 class="text-sm">TANPA AURA</h3>
+            <p class="text-[9px] text-gray-400">GRATIS</p>
+        </div>
+        <div class="card" id="aura-red" onclick="buyOrSelectAura('red')">
+            <div class="w-12 h-12 mx-auto mb-2 bg-red-600 rounded-full shadow-[0_0_15px_red]"></div>
+            <h3 class="text-sm">AURA AMARAH</h3>
+            <p class="text-[9px] text-red-400">DMG +25%</p>
+            <p id="price-red" class="text-[10px] text-yellow-500 mt-1">1000 GOLD</p>
+        </div>
+        <div class="card" id="aura-blue" onclick="buyOrSelectAura('blue')">
+            <div class="w-12 h-12 mx-auto mb-2 bg-blue-600 rounded-full shadow-[0_0_15px_blue]"></div>
+            <h3 class="text-sm">AURA KILAT</h3>
+            <p class="text-[9px] text-blue-400">SPEED +20%</p>
+            <p id="price-blue" class="text-[10px] text-yellow-500 mt-1">2500 GOLD</p>
+        </div>
+        <div class="card" id="aura-gold" onclick="buyOrSelectAura('gold')">
+            <div class="w-12 h-12 mx-auto mb-2 bg-yellow-400 rounded-full shadow-[0_0_15px_gold]"></div>
+            <h3 class="text-sm">AURA DEWA</h3>
+            <p class="text-[9px] text-yellow-400">REGEN & DEF</p>
+            <p id="price-gold" class="text-[10px] text-yellow-500 mt-1">5000 GOLD</p>
+        </div>
+    </div>
+    <button class="btn mt-10" onclick="backToMenu()">KEMBALI</button>
+</div>
+
+<div id="game-ui">
+    <div class="flex justify-between items-start">
+        <div class="w-1/3">
+            <div id="life-container" class="flex gap-2 mb-2">
+                <span id="skull-1" class="life-skull">💀</span>
+                <span id="skull-2" class="life-skull">💀</span>
+                <span id="skull-3" class="life-skull">💀</span>
+            </div>
+            <div class="w-full h-4 bg-gray-900 border border-gray-700 relative flex items-center">
+                <div id="player-hp" class="h-full bg-gradient-to-r from-red-600 to-white transition-all duration-300" style="width: 100%"></div>
+                <div id="hp-text">1000 / 1000</div>
+            </div>
+            <div class="flex gap-2 mt-4 pointer-events-auto">
+                <div class="skill-icon" title="Dash (Q)"><span class="z-10 text-white font-sans font-bold">Q</span><div id="dash-cd" class="cd-bar"></div></div>
+                <div class="skill-icon" title="Skill 2 (E)"><span class="z-10 text-white font-sans font-bold">E</span><div id="skill-2-cd" class="cd-bar"></div></div>
+                <div class="skill-icon" title="Ultimate (R)"><span class="z-10 text-white font-sans font-bold">R</span><div id="skill-3-cd" class="cd-bar"></div></div>
+            </div>
+        </div>
+        
+        <div class="w-1/3 text-center">
+            <div class="text-red-500 text-5xl" id="ui-wave">WAVE 1</div>
+            <div class="text-white text-lg">MUSUH: <span id="ui-kills">0</span> / <span id="ui-target">15</span></div>
+            <div class="text-yellow-500 text-sm mt-1">GOLD: <span id="ui-gold">0</span></div>
+        </div>
+
+        <div class="w-1/3 text-right">
+            <div id="boss-hp-container" class="invisible">
+                <div class="text-red-500 mb-1 font-bold italic">BOSS WAVE <span id="boss-lvl">1</span></div>
+                <div class="w-full h-3 bg-black border border-red-900">
+                    <div id="boss-hp" class="h-full bg-red-600 shadow-[0_0_15px_red]" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="game-over" class="overlay" style="display: none;">
+    <h2 class="text-8xl text-white mb-4 italic">DIKALAHKAN</h2>
+    <div class="text-center mb-8">
+        <p class="text-xl text-gray-400">SKOR: <span id="final-score">0</span></p>
+        <p class="text-xl text-yellow-500">GOLD DIPEROLEH: <span id="final-gold">0</span></p>
+    </div>
+    <button class="btn" onclick="location.reload()">KE MENU UTAMA</button>
+</div>
+
+<div class="controls-hint" id="hint">Mouse Click: Attack | Q: Dash | E: Skill 2 | R: Ulti | WASD: Move</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    game.floorY = canvas.height * 0.85;
+}
+window.addEventListener('resize', resize);
+
+const game = {
+    gravity: 0.8,
+    floorY: 0,
+    keys: {},
+    time: 0
+};
+
+// Global State
+let gameState = "MENU";
+let currentSelectedChar = null;
+let currentSelectedAura = localStorage.getItem('shadow_aura_equipped') || 'none';
+let ownedAuras = JSON.parse(localStorage.getItem('shadow_auras_owned')) || ['none'];
+let totalGold = parseInt(localStorage.getItem('shadow_gold')) || 0;
+let highScore = parseInt(localStorage.getItem('shadow_stick_highscore')) || 0;
+
+let currentWave = 1;
+let killsInWave = 0;
+let targetKills = 15;
+let sessionGold = 0;
+let sessionScore = 0;
+let bossActive = false;
+let lives = 3;
+let screenShake = 0;
+
+const AURA_DATA = {
+    none: { color: null, dmgMod: 1, speedMod: 1, defMod: 1, price: 0 },
+    red: { color: "#ff4757", dmgMod: 1.25, speedMod: 1, defMod: 1, price: 1000 },
+    blue: { color: "#00d2ff", dmgMod: 1, speedMod: 1.25, defMod: 1, price: 2500 },
+    gold: { color: "#ffd700", dmgMod: 1.15, speedMod: 1.05, defMod: 0.75, price: 5000 }
+};
+
+const WAVE_THEMES = [
+    { enemyColor: "#1a237e", bossColor: "#ff4757", name: "Shadow" },
+    { enemyColor: "#1b5e20", bossColor: "#00e676", name: "Forest" },
+    { enemyColor: "#4a148c", bossColor: "#d500f9", name: "Void" },
+    { enemyColor: "#e65100", bossColor: "#ffab00", name: "Magma" },
+    { enemyColor: "#006064", bossColor: "#00e5ff", name: "Frost" }
+];
+
+const WEAPON_DATA = {
+    sword: { speed: 8.5, range: 170, dmg: 100, weapon: "pedang" },
+    spear: { speed: 6.5, range: 650, dmg: 120, weapon: "tombak" },
+    dagger: { speed: 13, range: 120, dmg: 80, weapon: "belati" }
+};
+
+// UI Functions
+function updateMenuUI() {
+    document.getElementById('menu-gold').innerText = totalGold;
+    document.getElementById('menu-highscore').innerText = highScore;
+}
+
+function showCharSelect() {
+    document.getElementById('start-menu').style.display = 'none';
+    document.getElementById('char-select').style.display = 'flex';
+}
+
+function showAuraShop() {
+    document.getElementById('start-menu').style.display = 'none';
+    document.getElementById('aura-shop').style.display = 'flex';
+    document.getElementById('shop-gold').innerText = totalGold;
+    updateShopAuraCards();
+}
+
+function updateShopAuraCards() {
+    Object.keys(AURA_DATA).forEach(key => {
+        const card = document.getElementById(`aura-${key}`);
+        const priceTag = document.getElementById(`price-${key}`);
+        if(!card) return;
+        
+        card.classList.remove('selected', 'owned');
+        if(ownedAuras.includes(key)) {
+            card.classList.add('owned');
+            if(priceTag) priceTag.innerText = "DIMILIKI";
+        }
+        if(currentSelectedAura === key) card.classList.add('selected');
+    });
+}
+
+function buyOrSelectAura(key) {
+    if(ownedAuras.includes(key)) {
+        currentSelectedAura = key;
+        localStorage.setItem('shadow_aura_equipped', key);
+    } else {
+        const price = AURA_DATA[key].price;
+        if(totalGold >= price) {
+            totalGold -= price;
+            ownedAuras.push(key);
+            currentSelectedAura = key;
+            localStorage.setItem('shadow_gold', totalGold);
+            localStorage.setItem('shadow_auras_owned', JSON.stringify(ownedAuras));
+            localStorage.setItem('shadow_aura_equipped', key);
+            document.getElementById('shop-gold').innerText = totalGold;
+        }
+    }
+    updateShopAuraCards();
+}
+
+function selectChar(id) {
+    currentSelectedChar = id;
+    document.querySelectorAll('#char-select .card').forEach(c => c.classList.remove('selected'));
+    document.getElementById(`card-${id}`).classList.add('selected');
+    document.getElementById('start-btn').style.display = 'block';
+}
+
+function backToMenu() {
+    document.getElementById('char-select').style.display = 'none';
+    document.getElementById('aura-shop').style.display = 'none';
+    document.getElementById('start-menu').style.display = 'flex';
+    updateMenuUI();
+}
+
+// Boss Logic
+const boss = {
+    x: 0, y: 0, hp: 5000, maxHp: 5000, initialized: false,
+    state: "IDLE", attackType: null, timer: 0, facing: -1, vy: 0, anim: 0, color: "#ff4757",
+
+    reset(multiplier) {
+        this.maxHp = 5000 * multiplier;
+        this.hp = this.maxHp;
+        this.initialized = false;
+        this.state = "IDLE";
+        this.timer = 60;
+        const theme = WAVE_THEMES[(currentWave-1) % WAVE_THEMES.length];
+        this.color = theme.bossColor;
+    },
+
+    update() {
+        if(!bossActive) return;
+        if(!this.initialized) {
+            this.x = canvas.width + 200;
+            this.y = game.floorY - 240;
+            this.initialized = true;
+            announce(`BOSS ${WAVE_THEMES[(currentWave-1) % WAVE_THEMES.length].name.toUpperCase()} DATANG!`);
+            document.getElementById('boss-hp-container').classList.remove('invisible');
+            document.getElementById('boss-lvl').innerText = currentWave;
+        }
+
+        this.anim += 0.5;
+        this.facing = player.x < this.x ? -1 : 1;
+        this.timer--;
+
+        if(this.state === "IDLE") {
+            const targetX = player.x + (this.facing === -1 ? 400 : -400);
+            this.x += (targetX - this.x) * 0.02;
+            if(this.timer <= 0) this.chooseAttack();
+        } else if(this.state === "PREPARING") {
+            if(this.timer <= 0) this.executeAttack();
+        } else if(this.state === "ATTACKING") {
+            this.handleActiveAttack();
+        }
+
+        this.y += this.vy;
+        if(this.y + 240 < game.floorY) this.vy += game.gravity;
+        else { 
+            this.y = game.floorY - 240; 
+            if(this.attackType === "SLAM" && this.vy > 0) this.onSlamHitGround(); 
+            this.vy = 0; 
+        }
+    },
+
+    chooseAttack() {
+        const rand = Math.random();
+        if(rand < 0.33) { this.attackType = "SLAM"; this.timer = 50; }
+        else if(rand < 0.66) { this.attackType = "BEAM"; this.timer = 40; }
+        else { this.attackType = "ORBS"; this.timer = 35; }
+        this.state = "PREPARING";
+        visualEffects.push({ x: this.x + 100, y: this.y + 100, r: 150, life: this.timer, type: "warning_ring", color: this.color });
+    },
+
+    executeAttack() {
+        this.state = "ATTACKING";
+        if(this.attackType === "SLAM") { this.vy = -25; this.timer = 120; }
+        else if(this.attackType === "BEAM") { this.timer = 45; screenShake = 15; }
+        else if(this.attackType === "ORBS") { this.timer = 100; }
+    },
+
+    handleActiveAttack() {
+        if(this.attackType === "BEAM") {
+            if(this.timer % 3 === 0) {
+                const beamW = this.facing === -1 ? this.x : canvas.width - (this.x + 200);
+                visualEffects.push({ x: this.facing === -1 ? this.x : this.x + 200, y: this.y + 120, w: beamW, h: 50, life: 8, type: "laser", facing: this.facing, color: this.color });
+                if(player.y > this.y + 50 && player.y < this.y + 200) {
+                    if((this.facing === -1 && player.x < this.x) || (this.facing === 1 && player.x > this.x)) player.takeDamage(15 + (currentWave * 2));
+                }
+            }
+        } else if(this.attackType === "ORBS") {
+            if(this.timer % 15 === 0) {
+                projectiles.push({ x: this.x + 100, y: this.y + 100, vx: (player.x - this.x) * 0.05, vy: (player.y - this.y) * 0.05, dmg: 30 + (currentWave*5), life: 180, type: "orb", color: this.color });
+            }
+        }
+        if(this.timer <= 0) { this.state = "IDLE"; this.timer = Math.max(25, 80 - currentWave * 3); }
+    },
+
+    onSlamHitGround() {
+        screenShake = 30;
+        visualEffects.push({ x: this.x + 100, y: game.floorY, r: 650, life: 30, type: "shockwave", color: this.color });
+        const dist = Math.abs((this.x + 100) - (player.x + 20));
+        if(dist < 650 && player.isGrounded) player.takeDamage(45 + currentWave * 5);
+        this.state = "IDLE"; this.timer = 60;
+    }
+};
+
+// Player Logic
+const player = {
+    x: 200, y: 0, w: 40, h: 80, vx: 0, vy: 0, speed: 8, facing: 1, invul: 0, isGrounded: false,
+    hp: 1000, maxHp: 1000, anim: 0, attackCooldown: 0, attackAnim: 0,
+    dashCD: 0, skill2CD: 0, skill3CD: 0,
+    isDashing: 0, spearInHand: true, dmg: 100, def: 1, auraColor: null, weaponType: "pedang",
+
+    update() {
+        if(this.invul > 0) this.invul--;
+        if(this.attackCooldown > 0) this.attackCooldown--;
+        if(this.attackAnim > 0) this.attackAnim--;
+        
+        // CD Timers
+        if(this.dashCD > 0) this.dashCD -= 16;
+        if(this.skill2CD > 0) this.skill2CD -= 16;
+        if(this.skill3CD > 0) this.skill3CD -= 16;
+
+        if(!this.spearInHand && this.attackCooldown <= 10) this.spearInHand = true;
+
+        if(currentSelectedAura === 'gold' && game.time % 150 === 0 && this.hp < 1000) {
+            this.hp = Math.min(1000, this.hp + 5);
+            updateUI();
+        }
+
+        if(this.isDashing > 0) {
+            this.isDashing--; 
+            this.vx = this.facing * 35; 
+            this.vy = 0;
+            if(game.time % 2 === 0) trails.push({ x: this.x, y: this.y, anim: this.anim, facing: this.facing, weapon: this.weaponType, life: 15 });
+        } else {
+            if(game.keys['KeyA'] || game.keys['ArrowLeft']) { this.vx = -this.speed; this.facing = -1; this.anim += 1.5; }
+            else if(game.keys['KeyD'] || game.keys['ArrowRight']) { this.vx = this.speed; this.facing = 1; this.anim += 1.5; }
+            else { this.vx *= 0.85; if(Math.abs(this.vx) < 0.5) this.anim *= 0.9; }
+
+            if((game.keys['KeyW'] || game.keys['Space'] || game.keys['ArrowUp']) && this.isGrounded) { this.vy = -20; this.isGrounded = false; }
+        }
+
+        this.vy += game.gravity; 
+        this.x += this.vx; 
+        this.y += this.vy;
+
+        if(this.y + this.h > game.floorY) { this.y = game.floorY - this.h; this.vy = 0; this.isGrounded = true; }
+        this.x = Math.max(0, Math.min(this.x, canvas.width - this.w));
+
+        if(game.keys['KeyQ'] && this.dashCD <= 0) { this.dashCD = 1000; this.isDashing = 10; }
+        if(game.keys['KeyE'] && this.skill2CD <= 0) { this.skill2CD = 3000; this.attack(2); this.isDashing = 12; }
+        if(game.keys['KeyR'] && this.skill3CD <= 0) { this.skill3CD = 8000; this.attack(3); }
+
+        updateSkillBars();
+    },
+
+    attack(type = 1) {
+        if(this.attackCooldown > 0 && type === 1) return;
+        this.attackAnim = 12;
+        this.attackCooldown = type === 1 ? 12 : 20;
+
+        if(this.weaponType === "tombak" && type === 1) {
+            this.spearInHand = false;
+            projectiles.push({ x: this.x + 20, y: this.y + 30, vx: this.facing * 25, dmg: this.dmg, life: 60 });
+            return;
+        }
+
+        const range = type === 3 ? 550 : (type === 2 ? 250 : this.weaponType === "pedang" ? 200 : 140);
+        const damage = type === 2 ? this.dmg * 3 : (type === 3 ? this.dmg * 10 : this.dmg);
+        
+        const effectType = type === 1 ? "geometric_slash" : (type === 3 ? "ultimate_bloom" : "dash_pierce");
+        const effectColor = type === 3 ? (this.auraColor || "#ff4757") : (type === 2 ? "#00d2ff" : "#fff");
+
+        visualEffects.push({ x: this.x + 20, y: this.y + 40, r: range, life: type === 3 ? 35 : 15, type: effectType, facing: this.facing, color: effectColor });
+        screenShake = type === 3 ? 35 : (type === 2 ? 15 : 8);
+        this.dealDamage(range, damage);
+    },
+
+    dealDamage(range, damage) {
+        minions.forEach(m => {
+            const dist = Math.abs((this.x + 20) - (m.x + 20));
+            if(dist < range && Math.abs(this.y - m.y) < 180) {
+                m.hp -= damage; 
+                createParticles(m.x + 20, m.y + 40, m.color, 8, "shard");
+                if(m.hp <= 0 && m.alive) {
+                    m.alive = false; 
+                    killsInWave++; 
+                    sessionScore += 10 * currentWave;
+                    sessionGold += 5 + (currentWave * 2);
+                    createParticles(m.x + 20, m.y + 40, "#fff", 15, "shard");
+                    updateUI();
+                }
+            }
+        });
+        if(bossActive && boss.initialized) {
+            const dist = Math.abs((this.x + 20) - (boss.x + 100));
+            if(dist < range + 100) { 
+                boss.hp -= damage; 
+                createParticles(boss.x + 100, boss.y + 100, boss.color, 15, "shard"); 
+                updateUI(); 
+            }
+        }
+    },
+    
+    takeDamage(amt) {
+        if(this.invul > 0 || this.isDashing > 0) return;
+        this.hp -= amt * this.def; 
+        this.invul = 60; 
+        screenShake = 20;
+        createParticles(this.x + 20, this.y + 40, "#fff", 15);
+        if(this.hp <= 0) {
+            lives--; 
+            updateLivesUI();
+            if(lives > 0) { this.hp = 1000; announce("BANGKIT!"); }
+            else endGame();
+        }
+        updateUI();
+    }
+};
+
+// Core Functions
+function announce(text) {
+    const el = document.getElementById('announcement');
+    el.innerText = text;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function updateSkillBars() {
+    const dCD = document.getElementById('dash-cd');
+    if(dCD) dCD.style.height = (Math.max(0, player.dashCD)/1000)*100 + "%";
+    const s2 = document.getElementById('skill-2-cd');
+    if(s2) s2.style.height = (Math.max(0, player.skill2CD)/3000)*100 + "%";
+    const s3 = document.getElementById('skill-3-cd');
+    if(s3) s3.style.height = (Math.max(0, player.skill3CD)/8000)*100 + "%";
+}
+
+function startGame() {
+    document.getElementById('char-select').style.display = 'none';
+    document.getElementById('game-ui').style.display = 'block';
+    document.getElementById('hint').style.display = 'block';
+    
+    const charData = WEAPON_DATA[currentSelectedChar];
+    const aura = AURA_DATA[currentSelectedAura];
+    
+    player.hp = 1000; 
+    player.maxHp = 1000;
+    player.speed = charData.speed * aura.speedMod;
+    player.weaponType = charData.weapon;
+    player.dmg = charData.dmg * aura.dmgMod;
+    player.def = aura.defMod;
+    player.auraColor = aura.color;
+    player.y = game.floorY - 80;
+    
+    gameState = "PLAYING";
+    sessionGold = 0;
+    sessionScore = 0;
+    lives = 3;
+    startWave(1);
+    updateLivesUI();
+}
+
+function startWave(num) {
+    currentWave = num;
+    killsInWave = 0;
+    targetKills = 10 + (num * 5);
+    bossActive = false;
+    document.getElementById('boss-hp-container').classList.add('invisible');
+    announce(`WAVE ${num}: ${WAVE_THEMES[(num-1) % WAVE_THEMES.length].name.toUpperCase()}`);
+    updateUI();
+}
+
+function updateLivesUI() {
+    for(let i=1; i<=3; i++) {
+        const skull = document.getElementById(`skull-${i}`);
+        if(skull) i > lives ? skull.classList.add('life-lost') : skull.classList.remove('life-lost');
+    }
+}
+
+function updateUI() {
+    document.getElementById('player-hp').style.width = (Math.max(0, player.hp) / 1000 * 100) + "%";
+    document.getElementById('hp-text').innerText = `${Math.max(0, Math.floor(player.hp))} / 1000`;
+    document.getElementById('ui-wave').innerText = `WAVE ${currentWave}`;
+    document.getElementById('ui-kills').innerText = killsInWave;
+    document.getElementById('ui-target').innerText = targetKills;
+    document.getElementById('ui-gold').innerText = sessionGold;
+
+    if(killsInWave >= targetKills && !bossActive) {
+        bossActive = true;
+        const power = Math.min(currentWave - 1, 20);
+        boss.reset(Math.pow(1.7, power));
+    }
+
+    if(bossActive) {
+        document.getElementById('boss-hp').style.width = (boss.hp / boss.maxHp * 100) + "%";
+        if(boss.hp <= 0) {
+            sessionScore += 1000 * currentWave;
+            sessionGold += 100 + (currentWave * 50);
+            announce(`WAVE ${currentWave} SELESAI!`);
+            bossActive = false;
+            setTimeout(() => startWave(currentWave + 1), 3000);
+        }
+    }
+}
+
+function endGame() {
+    gameState = "OVER";
+    totalGold += sessionGold;
+    if(sessionScore > highScore) highScore = sessionScore;
+    
+    localStorage.setItem('shadow_gold', totalGold);
+    localStorage.setItem('shadow_stick_highscore', highScore);
+
+    document.getElementById('game-over').style.display = 'flex';
+    document.getElementById('final-score').innerText = sessionScore;
+    document.getElementById('final-gold').innerText = sessionGold;
+}
+
+// Entities
+let minions = [];
+let visualEffects = [];
+let projectiles = [];
+let particles = [];
+let trails = [];
+
+class Minion {
+    constructor() {
+        this.x = Math.random() < 0.5 ? -100 : canvas.width + 100;
+        this.y = game.floorY - 80;
+        const theme = WAVE_THEMES[(currentWave-1) % WAVE_THEMES.length];
+        this.color = theme.enemyColor;
+        const power = Math.min(currentWave - 1, 20);
+        this.maxHp = 120 * Math.pow(1.5, power);
+        this.hp = this.maxHp;
+        this.speed = 2.5 + Math.random() * 2 + (currentWave * 0.2);
+        this.alive = true; 
+        this.anim = Math.random() * 50;
+    }
+    update() {
+        const dir = player.x > this.x ? 1 : -1;
+        this.x += dir * this.speed; this.anim += 1.3;
+        if(Math.abs(this.x - player.x) < 40 && Math.abs(this.y - player.y) < 70) player.takeDamage(10 + currentWave * 2);
+    }
+    draw() {
+        drawStickman(ctx, this.x + 20, this.y + 80, this.color, true, this.anim, player.x > this.x ? 1 : -1);
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(this.x - 10, this.y - 20, 60, 6);
+        ctx.fillStyle = this.color; ctx.fillRect(this.x - 10, this.y - 20, 60 * (this.hp/this.maxHp), 6);
+    }
+}
+
+function createParticles(x, y, color, count = 5, type = "dot") {
+    for(let i=0; i<count; i++) {
+        particles.push({
+            x: x, y: y, vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.5) * 15,
+            life: 25 + Math.random() * 25, color: color,
+            size: type === "shard" ? 4 + Math.random() * 6 : 2 + Math.random() * 3,
+            type: type
+        });
+    }
+}
+
+function drawStickman(ctx, x, y, color, isEnemy, animationFrame, facing, weaponType = null, attackAnim = 0, isTrail = false, scale = 1, auraColor = null) {
+    ctx.save();
+    
+    if(auraColor && !isTrail) {
+        ctx.save();
+        ctx.shadowBlur = 20 + Math.sin(game.time * 0.1) * 10;
+        ctx.shadowColor = auraColor;
+        ctx.strokeStyle = auraColor;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 15 * scale;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 40 * scale, 32 * scale, 64 * scale, 0, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = (isEnemy ? 3 : 4) * scale;
+    ctx.lineCap = "round";
+    ctx.translate(x, y);
+    if(facing === -1) ctx.scale(-1, 1);
+    
+    const walk = Math.sin(animationFrame * 0.2);
+    const armWalk = Math.cos(animationFrame * 0.2);
+    
+    ctx.beginPath(); ctx.arc(0, -70 * scale, Math.max(0, (isEnemy ? 8 : 10) * scale), 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -60 * scale); ctx.lineTo(0, -30 * scale); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -30 * scale); ctx.lineTo(-12 * scale * walk, -5 * scale); 
+    ctx.moveTo(0, -30 * scale); ctx.lineTo(12 * scale * walk, -5 * scale); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -55 * scale); ctx.lineTo(15 * scale * armWalk, -40 * scale); ctx.stroke();
+    
+    let armX = 22 * scale;
+    let armY = (-45 + (isEnemy ? 0 : Math.sin(animationFrame*0.3)*8)) * scale;
+    if(!isEnemy && attackAnim > 0) { armX += 18 * scale; armY -= 15 * scale; }
+    ctx.beginPath(); ctx.moveTo(0, -55 * scale); ctx.lineTo(armX, armY); ctx.stroke();
+    
+    if(weaponType) {
+        ctx.save();
+        if(!isTrail) { ctx.shadowBlur = 15; ctx.shadowColor = color; }
+        if(weaponType === "pedang") {
+            const rot = attackAnim > 0 ? (Math.PI * 0.8 * (1 - attackAnim/12)) : 0;
+            ctx.translate(armX, armY); ctx.rotate(-rot);
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(45 * scale, -45 * scale); ctx.stroke();
+        } else if(weaponType === "tombak") {
+            if(player.spearInHand || isTrail || isEnemy) {
+                ctx.beginPath(); ctx.moveTo(armX - 25 * scale, armY + 25 * scale); ctx.lineTo(armX + 65 * scale, armY - 65 * scale); ctx.stroke();
+            }
+        } else if(weaponType === "belati") {
+            ctx.translate(armX, armY);
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(25 * scale, -25 * scale); ctx.stroke();
+        }
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
+window.addEventListener('keydown', e => game.keys[e.code] = true);
+window.addEventListener('keyup', e => game.keys[e.code] = false);
+
+window.addEventListener('mousedown', (e) => {
+    if(gameState === "PLAYING") {
+        player.attack(1);
+    }
+});
+
+function loop() {
+    game.time++;
+    ctx.save();
+    if(screenShake > 0) { 
+        ctx.translate((Math.random()-0.5)*screenShake, (Math.random()-0.5)*screenShake); 
+        screenShake *= 0.9; 
+    }
+    ctx.fillStyle = "#050505"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    if(gameState === "PLAYING") {
+        player.update(); 
+        boss.update();
+
+        minions = minions.filter(m => m.alive);
+        if(minions.length < 5 + Math.floor(currentWave/1.5) && !bossActive) minions.push(new Minion());
+        minions.forEach(m => { m.update(); m.draw(); });
+
+        trails = trails.filter(t => t.life-- > 0);
+        trails.forEach(t => { 
+            ctx.globalAlpha = t.life / 20; 
+            drawStickman(ctx, t.x + 20, t.y + 80, "rgba(255,255,255,0.3)", false, t.anim, t.facing, t.weapon, 0, true); 
+            ctx.globalAlpha = 1; 
+        });
+
+        particles = particles.filter(p => p.life-- > 0);
+        particles.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.2; 
+            ctx.fillStyle = p.color; ctx.globalAlpha = p.life / 50;
+            ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0, p.size), 0, Math.PI*2); ctx.fill(); 
+            ctx.globalAlpha = 1;
+        });
+
+        projectiles = projectiles.filter(p => p.life-- > 0);
+        projectiles.forEach(p => {
+            if(p.type === "orb") {
+                const angle = Math.atan2(player.y + 40 - p.y, player.x + 20 - p.x);
+                p.vx += Math.cos(angle) * 0.3; p.vy += Math.sin(angle) * 0.3;
+                p.vx *= 0.96; p.vy *= 0.96; p.x += p.vx; p.y += p.vy;
+                ctx.fillStyle = p.color; ctx.shadowBlur = 15; ctx.shadowColor = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI*2); ctx.fill();
+                if(Math.abs(p.x - (player.x+20)) < 40 && Math.abs(p.y - (player.y+40)) < 40) { player.takeDamage(p.dmg); p.life = 0; }
+            } else {
+                p.x += p.vx; ctx.save(); ctx.translate(p.x, p.y); if(p.vx < 0) ctx.scale(-1, 1); 
+                ctx.shadowBlur = 20; ctx.shadowColor = "#fff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(-35, 0); ctx.lineTo(35, 0); ctx.stroke(); ctx.restore();
+                minions.forEach(m => { if(Math.abs(p.x - (m.x + 20)) < 60) { m.hp -= p.dmg; p.life = 0; } });
+                if(bossActive && Math.abs(p.x - (boss.x + 100)) < 130) { boss.hp -= p.dmg; p.life = 0; updateUI(); }
+            }
+        });
+
+        visualEffects = visualEffects.filter(e => e.life-- > 0);
+        visualEffects.forEach(e => {
+            ctx.save(); 
+            ctx.strokeStyle = e.color || "white"; 
+            ctx.shadowBlur = 30; 
+            ctx.shadowColor = ctx.strokeStyle; 
+            ctx.globalAlpha = Math.max(0, e.life / 30);
+
+            if(e.type === "laser") {
+                ctx.lineWidth = Math.max(0.1, e.h * (e.life/10));
+                ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.facing === -1 ? 0 : canvas.width, e.y); ctx.stroke();
+            } else if(e.type === "shockwave") {
+                ctx.lineWidth = 15; const r = Math.max(0, e.r * (1 - e.life/30));
+                ctx.beginPath(); ctx.ellipse(e.x, e.y, r, Math.max(0, r/5), 0, 0, Math.PI*2); ctx.stroke();
+            } else if(e.type === "warning_ring") {
+                ctx.setLineDash([10, 10]); ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(0, e.r), 0, Math.PI*2); ctx.stroke();
+            } else if(e.type === "geometric_slash") {
+                ctx.lineWidth = 8; ctx.beginPath(); 
+                const sa = e.facing === 1 ? -Math.PI/2.2 : Math.PI - Math.PI/2.2; 
+                const ea = e.facing === 1 ? Math.PI/2.2 : Math.PI + Math.PI/2.2;
+                for(let a = sa; a < ea; a += 0.2) { 
+                    const r = Math.max(0, e.r * (1 + Math.sin(a * 12) * 0.1)); 
+                    const lx = e.x + Math.cos(a) * r; const ly = e.y + Math.sin(a) * r; 
+                    a === sa ? ctx.moveTo(lx, ly) : ctx.lineTo(lx, ly); 
+                }
+                ctx.stroke();
+            } else if(e.type === "ultimate_bloom") {
+                ctx.lineWidth = 20; ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(0, e.r * (1-e.life/30)), 0, Math.PI*2); ctx.stroke();
+            } else if(e.type === "dash_pierce") {
+                ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + (e.facing * e.r), e.y); ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        if(player.invul % 4 < 2) drawStickman(ctx, player.x + 20, player.y + 80, "#fff", false, player.anim, player.facing, player.weaponType, player.attackAnim, false, 1, player.auraColor);
+        if(bossActive && boss.initialized) { 
+            ctx.save(); ctx.shadowBlur = 50; ctx.shadowColor = boss.color;
+            drawStickman(ctx, boss.x + 100, boss.y + 240, boss.state === "PREPARING" ? "#fff" : boss.color, true, boss.anim, boss.facing, "pedang", 0, false, 3.2); 
+            ctx.restore(); 
+        }
+    }
+    ctx.restore();
+    requestAnimationFrame(loop);
+}
+
+updateMenuUI(); 
+resize(); 
+loop();
+</script>
+</body>
+</html>
